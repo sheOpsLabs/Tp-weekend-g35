@@ -1,0 +1,85 @@
+# ENVIRONNEMENT STAGING
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: wiki-staging
+  labels:
+    team: documentation
+    env: staging
+
+---
+# Quotas globaux de l'environnement staging
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: wiki-quota
+  namespace: wiki-staging
+spec:
+  hard:
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.memory: 2Gi
+    requests.storage: 5Gi
+    persistentvolumeclaims: "3"
+    pods: "10"
+
+---
+# Ressources par défaut des conteneurs staging
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: wiki-limits
+  namespace: wiki-staging
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      default:
+        cpu: 500m
+        memory: 256Mi
+
+---
+# ENVIRONNEMENT PRODUCTION
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: wiki-prod
+  labels:
+    team: documentation
+    env: prod
+
+---
+# Quotas globaux de l'environnement production
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: wiki-quota
+  namespace: wiki-prod
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.memory: 4Gi
+    requests.storage: 10Gi
+    persistentvolumeclaims: "6"
+    pods: "20"
+
+---
+# Ressources par défaut des conteneurs production
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: wiki-limits
+  namespace: wiki-prod
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      default:
+        cpu: 500m
+        memory: 256Mi
