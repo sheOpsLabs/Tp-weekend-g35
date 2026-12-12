@@ -78,5 +78,31 @@ for ns in wiki-staging wiki-prod; do
 done
 ```
 
-## 3. Déploiement des applications
+## 3. Chart Helm PostgreSQL
 
+Le chart `charts/postgresql` permet de déployer une instance PostgreSQL 16 Alpine avec un stockage persistant.
+
+### Caractéristiques
+
+- StatefulSet avec un seul réplica.
+- Service ClusterIP sur le port 5432.
+- Service Headless pour l'identité réseau du StatefulSet.
+- Stockage persistant configurable.
+- Authentification via un Secret Kubernetes existant.
+- Sondes de santé basées sur pg_isready.
+- Synchronisation Argo CD en vague 0.
+
+### Validation du chart
+
+```bash
+helm lint charts/postgresql --set auth.existingSecret=wiki-db
+
+helm template test-db charts/postgresql \
+  --set auth.existingSecret=wiki-db
+```
+
+Le paramètre `auth.existingSecret` est obligatoire. Aucun mot de passe ne doit être enregistré dans les fichiers Helm ou dans Git.
+
+Ces commandes permettent de valider le chart sans déployer de ressources dans Kubernetes.
+
+Le déploiement sera réalisé via Argo CD.
