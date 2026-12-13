@@ -36,3 +36,5 @@ backup:
 
 networkPolicy:
   enabled: false
+podAnnotations:
+  wiki-platform/restart-reason: "post-setup-ha-initialization"

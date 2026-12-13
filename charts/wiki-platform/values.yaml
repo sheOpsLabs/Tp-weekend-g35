@@ -64,3 +64,4 @@ backup:
 
 networkPolicy:
   enabled: false
+podAnnotations: {}

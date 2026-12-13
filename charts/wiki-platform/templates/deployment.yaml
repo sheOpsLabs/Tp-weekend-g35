@@ -21,6 +21,10 @@ spec:
         app.kubernetes.io/name: wiki-platform
         app.kubernetes.io/instance: {{ .Release.Name }}
         db-access: "true"
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 
     spec:
       initContainers:
