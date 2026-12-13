@@ -1,0 +1,19 @@
+replicaCount: 1
+
+ha: false
+
+ingress:
+  enabled: true
+  className: nginx
+  host: wiki-staging.tp.local
+
+postgresql:
+  enabled: true
+  persistence:
+    size: 1Gi
+
+backup:
+  enabled: false
+
+networkPolicy:
+  enabled: false

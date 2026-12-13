@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: wiki-platform
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  replicas: {{ .Values.replicaCount }}
+
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: wiki-platform
+      app.kubernetes.io/instance: {{ .Release.Name }}
+
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: wiki-platform
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        db-access: "true"
+
+    spec:
+      initContainers:
+        - name: wait-for-postgresql
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME"; do
+                echo "En attente de PostgreSQL..."
+                sleep 3
+              done
+              echo "PostgreSQL disponible"
+
+          env:
+            - name: DB_HOST
+              value: {{ include "wiki-platform.dbHost" . | quote }}
+            - name: DB_PORT
+              value: {{ include "wiki-platform.dbPort" . | quote }}
+            - name: DB_USER
+              value: {{ include "wiki-platform.dbUser" . | quote }}
+            - name: DB_NAME
+              value: {{ include "wiki-platform.dbName" . | quote }}
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+
+      containers:
+        - name: wiki
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+
+          ports:
+            - name: http
+              containerPort: 3000
+
+          env:
+            - name: DB_TYPE
+              value: postgres
+
+            - name: DB_HOST
+              value: {{ include "wiki-platform.dbHost" . | quote }}
+
+            - name: DB_PORT
+              value: {{ include "wiki-platform.dbPort" . | quote }}
+
+            - name: DB_USER
+              value: {{ include "wiki-platform.dbUser" . | quote }}
+
+            - name: DB_NAME
+              value: {{ include "wiki-platform.dbName" . | quote }}
+
+            - name: DB_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "wiki-platform.dbSecret" . | quote }}
+                  key: {{ include "wiki-platform.dbSecretKey" . | quote }}
+
+            {{- if .Values.ha }}
+            - name: HA_ACTIVE
+              value: "true"
+            {{- end }}
+
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

@@ -1,0 +1,94 @@
+{{- if .Values.backup.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-backup
+  labels:
+    app.kubernetes.io/name: wiki-platform
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  timeZone: "Europe/Paris"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: wiki-backup
+            app.kubernetes.io/instance: {{ .Release.Name }}
+            db-access: "true"
+
+        spec:
+          restartPolicy: OnFailure
+
+          containers:
+            - name: backup
+              image: postgres:16-alpine
+
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  set -o pipefail
+
+                  FILE="/backups/wiki-$(date -u +%Y%m%d-%H%M%S).sql.gz"
+
+                  echo "Debut de la sauvegarde"
+
+                  trap 'rm -f "${FILE}.tmp"' EXIT
+
+                  pg_dump --clean --if-exists \
+                    --no-owner --no-privileges \
+                    | gzip > "${FILE}.tmp"
+
+                  mv "${FILE}.tmp" "$FILE"
+
+                  echo "Sauvegarde terminee : $FILE"
+
+                  find /backups -type f \
+                    -name '*.sql.gz' \
+                    -mmin +{{ mul .Values.backup.retentionDays 1440 }} \
+                    -exec rm -f {} \;
+
+                  echo "Nettoyage des anciennes sauvegardes termine"
+
+              env:
+                - name: PGHOST
+                  value: {{ include "wiki-platform.dbHost" . | quote }}
+
+                - name: PGPORT
+                  value: {{ include "wiki-platform.dbPort" . | quote }}
+
+                - name: PGUSER
+                  value: {{ include "wiki-platform.dbUser" . | quote }}
+
+                - name: PGDATABASE
+                  value: {{ include "wiki-platform.dbName" . | quote }}
+
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "wiki-platform.dbSecret" . | quote }}
+                      key: {{ include "wiki-platform.dbSecretKey" . | quote }}
+
+              resources:
+                {{- toYaml .Values.backup.resources | nindent 16 }}
+
+              volumeMounts:
+                - name: backup
+                  mountPath: /backups
+
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: {{ .Release.Name }}-backup
+{{- end }}
+

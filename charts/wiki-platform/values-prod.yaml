@@ -1,0 +1,38 @@
+replicaCount: 2
+
+ha: true
+
+ingress:
+  enabled: true
+  className: nginx
+  host: wiki.tp.local
+
+resources:
+  requests:
+    cpu: 300m
+    memory: 384Mi
+  limits:
+    cpu: "1"
+    memory: 896Mi
+
+postgresql:
+  enabled: true
+  persistence:
+    size: 3Gi
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
+
+backup:
+  enabled: true
+  schedule: "0 2 * * *"
+  retentionDays: 7
+  persistence:
+    size: 5Gi
+
+networkPolicy:
+  enabled: false

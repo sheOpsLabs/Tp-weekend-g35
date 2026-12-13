@@ -1,0 +1,66 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/requarks/wiki
+  tag: "2.5"
+  pullPolicy: IfNotPresent
+
+ha: false
+
+service:
+  type: ClusterIP
+  port: 3000
+
+ingress:
+  enabled: true
+  className: nginx
+  host: wiki-staging.tp.local
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+postgresql:
+  enabled: true
+
+  auth:
+    username: wiki
+    database: wiki
+    existingSecret: wiki-db
+    secretKey: password
+
+  persistence:
+    size: 1Gi
+    storageClass: ""
+
+externalDatabase:
+  host: ""
+  port: 5432
+  username: wiki
+  database: wiki
+  existingSecret: wiki-db
+  secretKey: password
+
+backup:
+  enabled: false
+  schedule: "0 2 * * *"
+  retentionDays: 7
+
+  persistence:
+    size: 5Gi
+    storageClass: ""
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+networkPolicy:
+  enabled: false
