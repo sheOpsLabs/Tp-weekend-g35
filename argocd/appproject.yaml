@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: wiki
+  namespace: argocd
+spec:
+  description: Projet GitOps de la plateforme Wiki.js
+
+  # Depot Git autorise
+  sourceRepos:
+    - https://github.com/sheOpsLabs/Tp-weekend-g35.git
+
+  # Destinations autorisees
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: wiki-staging
+
+    - server: https://kubernetes.default.svc
+      namespace: wiki-prod
+
+  # Interdiction des ressources de niveau cluster
+  clusterResourceWhitelist: []
+
+  # Protection des ressources du socle plateforme
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: ResourceQuota
+
+    - group: ""
+      kind: LimitRange
+
+  # Avertissement sur les ressources orphelines
+  orphanedResources:
+    warn: true

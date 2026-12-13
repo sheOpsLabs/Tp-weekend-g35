@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: wiki
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+
+  generators:
+    - list:
+        elements:
+          - env: staging
+            namespace: wiki-staging
+            valuesFile: values-staging.yaml
+            autoSync: true
+
+          - env: prod
+            namespace: wiki-prod
+            valuesFile: values-prod.yaml
+            autoSync: false
+
+  template:
+    metadata:
+      name: 'wiki-{{ .env }}'
+    spec:
+      project: wiki
+      source:
+        repoURL: https://github.com/sheOpsLabs/Tp-weekend-g35.git
+        targetRevision: main
+        path: charts/wiki-platform
+        helm:
+          valueFiles:
+            - '{{ .valuesFile }}'
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .namespace }}'
+
+  templatePatch: |
+    {{- if .autoSync }}
+    spec:
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+    {{- end }}
