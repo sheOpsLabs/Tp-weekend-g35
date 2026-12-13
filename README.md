@@ -106,3 +106,101 @@ Le paramètre `auth.existingSecret` est obligatoire. Aucun mot de passe ne doit 
 Ces commandes permettent de valider le chart sans déployer de ressources dans Kubernetes.
 
 Le déploiement sera réalisé via Argo CD.
+
+## 4. Chart Helm Wiki Platform
+
+Le chart `charts/wiki-platform` regroupe Wiki.js et PostgreSQL
+dans une plateforme configurable selon l'environnement.
+
+### Fonctionnalités
+
+- Dépendance locale vers le chart PostgreSQL.
+- Deployment Wiki.js avec nombre de réplicas configurable.
+- InitContainer attendant la disponibilité de PostgreSQL.
+- Sondes de santé HTTP sur /healthz.
+- Mode haute disponibilité applicative configurable.
+- Possibilité d'utiliser une base PostgreSQL externe.
+- Service ClusterIP et Ingress NGINX.
+- Sauvegardes PostgreSQL automatisées et compressées.
+- Volume de sauvegarde protégé contre la suppression par Helm et Argo CD.
+- Job d'initialisation du volume de sauvegarde.
+- Job de vérification post-déploiement.
+- NetworkPolicy configurable.
+- Validation des paramètres avec un schéma JSON.
+
+### Configuration des environnements
+
+| Paramètre | Staging | Production |
+|---|---|---|
+| Namespace | wiki-staging | wiki-prod |
+| Réplicas Wiki.js | 1 | 2 |
+| Mode HA applicatif | Désactivé | Activé |
+| Hôte Ingress | wiki-staging.tp.local | wiki.tp.local |
+| Stockage PostgreSQL | 1Gi | 3Gi |
+| Sauvegardes | Désactivées | Activées |
+| Fréquence | - | Tous les jours à 02h00 |
+| Rétention | - | 7 jours |
+| Stockage des sauvegardes | - | 5Gi |
+| NetworkPolicy initiale | Désactivée | Désactivée |
+
+La NetworkPolicy sera activée progressivement lors des scénarios
+de validation GitOps.
+
+### Gestion des dépendances
+
+Depuis la racine du dépôt :
+
+```bash
+cd charts/wiki-platform
+helm dependency update
+helm dependency list
+```
+
+Le fichier Chart.lock est versionné. Les archives Helm générées
+localement sont exclues du dépôt Git.
+
+### Validation des configurations
+
+```bash
+helm lint . -f values-staging.yaml
+helm lint . -f values-prod.yaml
+
+helm template wiki-staging . -f values-staging.yaml
+helm template wiki-prod . -f values-prod.yaml
+```
+
+### Tests de validation négatifs
+
+Les commandes suivantes doivent échouer :
+
+```bash
+helm template t . --set replicaCount=deux
+helm template t . --set replicaCount=0
+helm template t . --set replicaCount=6
+helm template t . --set-string image.tag=""
+helm template t . --set ingress.host=wiki_invalide
+helm template t . --set postgresql.enabled=false
+```
+
+### Ordre de synchronisation Argo CD
+
+- Vague 0 : PostgreSQL, stockage de sauvegarde et Job d'initialisation.
+- Vague 1 : Wiki.js, Service, Ingress et CronJob de sauvegarde.
+- Phase PostSync : vérification de la disponibilité de Wiki.js.
+
+La NetworkPolicy, lorsqu'elle est activée, appartient à la vague 0.
+
+### Sécurité et limites
+
+Les mots de passe sont récupérés depuis les Secrets Kubernetes
+existants et ne sont jamais stockés dans les valeurs Helm.
+
+Le stockage local-path ne constitue pas un stockage hautement
+disponible. PostgreSQL reste déployé avec un seul réplica.
+
+Les commandes Helm précédentes servent uniquement à valider
+et générer les manifestes. Le déploiement applicatif est réalisé
+exclusivement via Argo CD.
+
+## 5. Déploiement GitOps avec Argo CD
+
