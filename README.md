@@ -204,3 +204,96 @@ exclusivement via Argo CD.
 
 ## 5. Déploiement GitOps avec Argo CD
 
+### 5.1. Configuration du projet
+
+Le fichier `argocd/appproject.yaml` définit le projet `wiki` avec les restrictions suivantes :
+
+- Seul le dépôt GitHub du projet est autorisé.
+- Seuls les namespaces `wiki-staging` et `wiki-prod` sont autorisés.
+- Les ressources de niveau cluster sont interdites.
+- Les ResourceQuota et LimitRange restent sous la responsabilité de la plateforme.
+- La détection des ressources orphelines est activée.
+
+### 5.2. Configuration des applications
+
+Le fichier `argocd/applicationset.yaml` génère automatiquement deux applications.
+
+| Application | Fichier de valeurs | Synchronisation |
+|---|---|---|
+| wiki-staging | values-staging.yaml | Automatique, prune et selfHeal |
+| wiki-prod | values-prod.yaml | Manuelle |
+
+### 5.3. Déploiement
+
+Après avoir préparé le socle Kubernetes et créé les Secrets conformément à la section 2, appliquer les ressources Argo CD :
+
+```bash
+kubectl apply -f argocd/appproject.yaml \
+  -f argocd/applicationset.yaml
+
+argocd proj get wiki
+argocd appset list
+argocd app list
+```
+
+L'environnement de staging se synchronise automatiquement.
+
+Pour la production, vérifier les différences avant de déclencher la synchronisation :
+
+```bash
+argocd app diff wiki-prod
+argocd app sync wiki-prod
+```
+
+Vérifier ensuite les applications et leurs ressources :
+
+```bash
+argocd app list
+kubectl get pods,pvc,svc,ingress -n wiki-staging
+kubectl get pods,pvc,svc,ingress -n wiki-prod
+```
+
+Les deux applications doivent être Synced et Healthy.
+
+### 5.4. Accès aux applications
+
+Identifier le port HTTP du contrôleur Ingress :
+
+```bash
+kubectl get svc -A | grep ingress
+```
+
+Configurer la résolution locale des noms dans le fichier `/etc/hosts` de la machine cliente.
+
+Dans le cluster de laboratoire G35 :
+
+```text
+172.16.35.201 wiki-staging.tp.local wiki.tp.local
+```
+
+Les applications sont accessibles aux adresses suivantes :
+
+- Staging : http://wiki-staging.tp.local:32598
+- Production : http://wiki.tp.local:32598
+
+Adapter l'adresse IP et le port Ingress selon le cluster utilisé.
+
+Terminer l'installation initiale de Wiki.js depuis le navigateur, avec des identifiants administrateur distincts pour chaque environnement.
+
+### 5.5. Initialisation en haute disponibilité
+
+Lors de la première installation en production, les deux réplicas Wiki.js peuvent présenter des états d'initialisation différents.
+
+Le chart permet de définir des annotations de Pods avec le paramètre `podAnnotations`.
+
+Une modification de ces annotations dans Git, suivie d'une synchronisation Argo CD, permet de déclencher un renouvellement des réplicas sans supprimer les données persistantes.
+
+Pour une nouvelle installation, il est préférable d'initialiser Wiki.js avec un seul réplica, puis d'activer les deux réplicas et le mode HA par GitOps.
+
+### 5.6. Règles d'exploitation
+
+Toute évolution applicative doit être versionnée dans Git et synchronisée par Argo CD.
+
+Les mots de passe et les Secrets non chiffrés ne doivent jamais être enregistrés dans le dépôt Git.
+
+La synchronisation de production nécessite une validation manuelle préalable.
