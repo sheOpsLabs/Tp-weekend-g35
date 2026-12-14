@@ -35,6 +35,6 @@ backup:
     size: 5Gi
 
 networkPolicy:
-  enabled: false
+  enabled: true
 podAnnotations:
   wiki-platform/restart-reason: "post-setup-ha-initialization"
