@@ -16,4 +16,4 @@ backup:
   enabled: false
 
 networkPolicy:
-  enabled: false
+  enabled: true
